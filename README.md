@@ -30,7 +30,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=mysql
 | `GET` | `/api/groups/{groupId}/expenses` | List all expenses in a group |
 | `GET` | `/api/groups/{groupId}/balances` | Compute net balances and minimum settlement transactions |
 
-## How Settlement Works (Interview Summary)
+## How Settlement Works
 1. For each expense, add `amount` to `payer` and subtract each member's `shareAmount` in a `HashMap<Long, BigDecimal>`.
 2. Separate members into two max-heaps (`PriorityQueue`): **creditors** (`+`) and **debtors** (`-`).
 3. Greedily match the largest debtor with the largest creditor until all balances reach `0.00`.
