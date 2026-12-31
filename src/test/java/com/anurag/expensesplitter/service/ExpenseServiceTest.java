@@ -142,4 +142,127 @@ class ExpenseServiceTest {
 
         assertThrows(ResourceNotFoundException.class, () -> expenseService.getGroup(99L));
     }
+
+    @Test
+    void createGroup_andAddMember_returnsUpdatedGroup() {
+        when(groupRepository.save(any(ExpenseGroup.class))).thenAnswer(inv -> {
+            ExpenseGroup g = inv.getArgument(0);
+            g.setId(1L);
+            return g;
+        });
+
+        var created = expenseService.createGroup(new com.anurag.expensesplitter.dto.CreateGroupRequest("Goa Trip"));
+        assertEquals("Goa Trip", created.name());
+
+        ExpenseGroup group = createGroup(1L, "Goa Trip");
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(memberRepository.save(any(Member.class))).thenAnswer(inv -> {
+            Member m = inv.getArgument(0);
+            m.setId(5L);
+            return m;
+        });
+
+        var updated = expenseService.addMember(1L, new com.anurag.expensesplitter.dto.AddMemberRequest("Anurag"));
+        assertEquals(1, updated.members().size());
+        assertEquals("Anurag", updated.members().get(0).name());
+    }
+
+    @Test
+    void addExpense_exactSplitValid_succeeds() {
+        ExpenseGroup group = createGroup(1L, "Office");
+        Member alice = createMember(1L, "Alice", group);
+        Member bob = createMember(2L, "Bob", group);
+
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(memberRepository.findByGroupId(1L)).thenReturn(List.of(alice, bob));
+        when(expenseRepository.save(any(Expense.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AddExpenseRequest request = new AddExpenseRequest(
+                "Lunch",
+                1L,
+                new BigDecimal("500.00"),
+                SplitType.EXACT,
+                List.of(
+                        new AddExpenseRequest.ExactSplitItem(1L, new BigDecimal("200.00")),
+                        new AddExpenseRequest.ExactSplitItem(2L, new BigDecimal("300.00"))
+                )
+        );
+
+        ExpenseResponse response = expenseService.addExpense(1L, request);
+        assertEquals(2, response.splits().size());
+    }
+
+    @Test
+    void addExpense_emptyGroup_throwsIllegalArgumentException() {
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(createGroup(1L, "Empty")));
+        when(memberRepository.findByGroupId(1L)).thenReturn(List.of());
+
+        AddExpenseRequest request = new AddExpenseRequest(
+                "Coffee", 1L, new BigDecimal("100.00"), SplitType.EQUAL, null
+        );
+        assertThrows(IllegalArgumentException.class, () -> expenseService.addExpense(1L, request));
+    }
+
+    @Test
+    void addExpense_invalidPayer_throwsIllegalArgumentException() {
+        ExpenseGroup group = createGroup(1L, "Team");
+        Member alice = createMember(1L, "Alice", group);
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(memberRepository.findByGroupId(1L)).thenReturn(List.of(alice));
+
+        AddExpenseRequest request = new AddExpenseRequest(
+                "Snacks", 999L, new BigDecimal("100.00"), SplitType.EQUAL, null
+        );
+        assertThrows(IllegalArgumentException.class, () -> expenseService.addExpense(1L, request));
+    }
+
+    @Test
+    void addExpense_exactSplitMissingList_throwsIllegalArgumentException() {
+        ExpenseGroup group = createGroup(1L, "Team");
+        Member alice = createMember(1L, "Alice", group);
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(memberRepository.findByGroupId(1L)).thenReturn(List.of(alice));
+
+        AddExpenseRequest request = new AddExpenseRequest(
+                "Snacks", 1L, new BigDecimal("100.00"), SplitType.EXACT, null
+        );
+        assertThrows(IllegalArgumentException.class, () -> expenseService.addExpense(1L, request));
+    }
+
+    @Test
+    void addExpense_exactSplitUnknownMember_throwsIllegalArgumentException() {
+        ExpenseGroup group = createGroup(1L, "Team");
+        Member alice = createMember(1L, "Alice", group);
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(memberRepository.findByGroupId(1L)).thenReturn(List.of(alice));
+
+        AddExpenseRequest request = new AddExpenseRequest(
+                "Snacks",
+                1L,
+                new BigDecimal("100.00"),
+                SplitType.EXACT,
+                List.of(new AddExpenseRequest.ExactSplitItem(999L, new BigDecimal("100.00")))
+        );
+        assertThrows(IllegalArgumentException.class, () -> expenseService.addExpense(1L, request));
+    }
+
+    @Test
+    void listExpenses_returnsMappedExpenses() {
+        ExpenseGroup group = createGroup(1L, "Flat");
+        Member alice = createMember(1L, "Alice", group);
+        Expense expense = new Expense();
+        expense.setId(1L);
+        expense.setGroup(group);
+        expense.setPaidBy(alice);
+        expense.setDescription("WiFi");
+        expense.setAmount(new BigDecimal("800.00"));
+        expense.setSplitType(SplitType.EQUAL);
+
+        when(groupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(expenseRepository.findByGroupIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(expense));
+
+        List<ExpenseResponse> list = expenseService.listExpenses(1L);
+        assertEquals(1, list.size());
+        assertEquals("WiFi", list.get(0).description());
+    }
 }

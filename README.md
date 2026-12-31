@@ -4,14 +4,27 @@ A Spring Boot REST API for managing shared groups, logging expenses with **equal
 
 ## Tech Stack
 - **Java 21** + **Spring Boot 3.4**
-- **Spring Data JPA / Hibernate** (H2 default, MySQL profile ready)
+- **Spring Data JPA / Hibernate** (H2 default, MySQL 8.0 profile ready)
+- **Docker & Docker Compose** (multi-stage build + MySQL container)
+- **JUnit 5, Mockito & JaCoCo** (11 unit tests)
 - **Java Collections** (`HashMap`, `PriorityQueue` greedy debt simplification)
 - **DTO Pattern (Java Records)**, **Bean Validation**, **Global Exception Handling** (`@RestControllerAdvice`)
 - **Swagger / OpenAPI UI**
 
 ## Quick Start
+
+### Option 1: Docker Compose (API + MySQL 8.0)
+```bash
+docker compose up --build
+```
+
+### Option 2: Local Maven (H2 in-memory DB)
 ```bash
 mvn spring-boot:run
+```
+Run tests and generate the JaCoCo coverage report:
+```bash
+mvn test
 ```
 Open **Swagger UI**: http://localhost:8081/swagger-ui.html
 
